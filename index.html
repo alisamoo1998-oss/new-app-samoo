@@ -631,31 +631,56 @@
     <div id="leaveMaintenance-tab" class="leave-tab-content">
 
         <div class="files-header">
-            <h3><i class="fas fa-oil-can"></i> صيانة السيارة</h3>
+            <h3><i class="fas fa-wrench"></i> صيانة السيارة</h3>
             <button class="new-file-btn" onclick="toggleMaintenanceForm()" title="إضافة">
                 <i class="fas fa-plus"></i>
             </button>
         </div>
 
-        <div id="addMaintenanceSection" class="add-section">
-            <input type="date" id="maintDate">
-            <input type="number" id="maintOdometer" placeholder="عداد السيارة (كم)">
-            <input id="maintType" placeholder="نوع الصيانة">
-            <input id="maintOilType" placeholder="نوع الزيت">
-            <input id="maintOilQty" placeholder="كمية الزيت">
-            <label class="checkbox-row show">
-                <input type="checkbox" id="maintFilter">
-                <span>تم تغيير الفلتر</span>
-            </label>
-            <input type="number" id="maintInterval" placeholder="الفاصل القادم (كم)">
-            <button class="addBtn" onclick="saveMaintenance()">
-                <i class="fas fa-save"></i> حفظ
-            </button>
+        <div class="odometer-card" aria-labelledby="odometerTitle">
+            <div class="odometer-heading">
+                <label id="odometerTitle" for="currentOdometerInput"><i class="fas fa-gauge-high"></i> العداد الحالي</label>
+                <span id="odometerUpdatedLabel">لم تسجل قراءة بعد</span>
+            </div>
+            <div class="odometer-update">
+                <input type="number" min="0" step="1" inputmode="numeric" id="currentOdometerInput" placeholder="قراءة العداد بالكيلومترات">
+                <button id="odometerSave" class="odometer-save" onclick="saveCurrentOdometer()"><i class="fas fa-rotate"></i> تحديث العداد</button>
+            </div>
+            <small>التحديث يدوي فقط · حالة «قريب» عند بقاء 500 كم أو 14 يومًا أو أقل.</small>
         </div>
+        <div id="maintenanceAlerts" aria-live="polite"></div>
 
-        <div id="maintenanceList" class="leave-list">
-            <div class="loading"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>
+        <div id="addMaintenanceSection" class="add-section maintenance-form">
+            <h4><i class="fas fa-wrench"></i> إضافة صيانة</h4>
+            <label for="maintDate">التاريخ</label>
+            <input type="date" id="maintDate">
+            <label for="maintType">نوع الصيانة</label>
+            <input id="maintType" placeholder="إصلاح، استبدال، فحص…">
+            <label for="maintPart">القطعة أو النظام (اختياري)</label>
+            <input id="maintPart" placeholder="الفرامل، البطارية، الإطارات…">
+            <label for="maintOdometer">عداد السيارة (كم، اختياري)</label>
+            <input type="number" min="0" id="maintOdometer">
+            <label for="maintInterval">الفاصل القادم بالمسافة (كم، اختياري)</label>
+            <input type="number" min="0" id="maintInterval" placeholder="مثال: 10000">
+            <label for="maintIntervalDays">الفاصل القادم بالمدة (يوم، اختياري)</label>
+            <input type="number" min="1" step="1" id="maintIntervalDays" placeholder="مثال: 180">
+            <div class="maintenance-form-hint">أدخل المسافة أو المدة أو كليهما؛ يظهر الاستحقاق عند تحقق أيهما أولًا.</div>
+            <label for="maintNotes">ملاحظات (اختياري)</label>
+            <textarea id="maintNotes" rows="2"></textarea>
+            <details id="maintOilDetails" class="maintenance-oil">
+                <summary>تفاصيل الزيت والفلتر (اختياري)</summary>
+                <input id="maintOilType" placeholder="نوع الزيت" aria-label="نوع الزيت">
+                <input id="maintOilQty" placeholder="كمية الزيت" aria-label="كمية الزيت">
+                <label class="checkbox-row show"><input type="checkbox" id="maintFilter"><span>تم تغيير الفلتر</span></label>
+            </details>
+            <button id="maintSave" class="addBtn" onclick="saveMaintenance()"><i class="fas fa-save"></i> حفظ</button>
         </div>
+        <div class="maintenance-views" aria-label="حالة الصيانة">
+            <button id="maintView-ongoing" class="tab-btn active" aria-pressed="true" onclick="selectMaintenanceView('ongoing')"><i class="fas fa-wrench"></i> الجاري <span id="maintCount-ongoing">0</span></button>
+            <button id="maintView-completed" class="tab-btn" aria-pressed="false" onclick="selectMaintenanceView('completed')"><i class="fas fa-box-archive"></i> الأرشيف <span id="maintCount-completed">0</span></button>
+        </div>
+        <div id="maintenanceList" class="leave-list"><div class="loading"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div></div>
+        <div id="maintenancePagination" class="record-pagination"></div>
     </div>
 
     <!-- ==================== 5. جدول المناوبة ==================== -->
@@ -665,6 +690,8 @@
             <h3><i class="fas fa-user-shield"></i> جدول المناوبة</h3>
         </div>
 
+        <div id="dutyYearFilter" class="leave-year-filter" aria-label="سنة المناوبات"></div>
+        <div id="dutyStats" aria-live="polite"><div class="loading">جاري التحميل...</div></div>
         <div class="duty-quick-buttons">
             <button class="duty-btn duty-guard" onclick="quickDuty('حراسة')">
                 <i class="fas fa-shield-alt"></i> حراسة
@@ -695,12 +722,11 @@
             </button>
         </div>
 
-        <button class="archiveToggle" onclick="toggleArchive('dutyArchive')">
-            <i class="fas fa-eye"></i> عرض السجل
-        </button>
-        <div id="dutyArchive" class="archive">
+        <h4 class="duty-records-title"><i class="fas fa-list"></i> سجل المناوبات</h4>
+        <div id="dutyArchive" class="duty-records">
             <div class="loading"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>
         </div>
+        <div id="dutyPagination" class="record-pagination"></div>
     </div>
 
 </section>
